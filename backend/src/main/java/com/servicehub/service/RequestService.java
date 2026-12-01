@@ -155,6 +155,12 @@ public class RequestService {
         WorkerProfile worker = currentUserService.requireWorkerProfile();
         User user = currentUserService.getCurrentUser();
 
+        // An unapproved worker is not part of the marketplace yet: no inbox,
+        // no request details, and no matching notifications.
+        if (!worker.isApproved() || !user.isActive()) {
+            return List.of();
+        }
+
         Map<Long, ServiceRequest> inbox = new LinkedHashMap<>();
         recipientRepository.findInboxForWorker(worker.getId())
                 .forEach(recipient -> inbox.put(recipient.getRequest().getId(), recipient.getRequest()));
@@ -253,7 +259,21 @@ public class RequestService {
                 }
             }
         }
-        return DtoMapper.toRequest(request, recipientCount, quotationCount, myQuotationId, myQuotationStatus);
+        return DtoMapper.toRequest(request, recipientCount, quotationCount, myQuotationId, myQuotationStatus,
+                includePrivateDetails(request, currentUser));
+    }
+
+    /**
+     * Full address, contact number and reference image are only for the request
+     * owner and platform admins. Workers see the job, never the customer's
+     * private details, until a booking makes them a confirmed participant.
+     */
+    private boolean includePrivateDetails(ServiceRequest request, User currentUser) {
+        if (currentUser == null) {
+            return false;
+        }
+        return request.getCustomer().getId().equals(currentUser.getId())
+                || currentUser.getRole() == Role.ADMIN;
     }
 
     private String trimToNull(String value) {

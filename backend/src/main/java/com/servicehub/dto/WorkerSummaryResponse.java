@@ -2,12 +2,15 @@ package com.servicehub.dto;
 
 import java.math.BigDecimal;
 
+/**
+ * Public worker card. Deliberately carries no email address or phone number:
+ * contact details are only released inside a booking, to confirmed
+ * participants.
+ */
 public record WorkerSummaryResponse(
         Long workerProfileId,
         Long userId,
         String fullName,
-        String email,
-        String phone,
         String occupation,
         Long categoryId,
         String categoryName,

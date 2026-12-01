@@ -3,12 +3,14 @@ package com.servicehub.dto;
 import java.math.BigDecimal;
 import java.util.List;
 
+/**
+ * Public worker profile. No email address or phone number is exposed here;
+ * the worker's own account details come from /api/auth/me.
+ */
 public record WorkerDetailResponse(
         Long workerProfileId,
         Long userId,
         String fullName,
-        String email,
-        String phone,
         String occupation,
         Long categoryId,
         String categoryName,

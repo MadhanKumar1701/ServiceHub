@@ -62,35 +62,37 @@ public class ReviewService {
                         + booking.getRequest().getTitle() + "\".",
                 "/worker/reviews");
 
-        return DtoMapper.toReview(review);
+        return DtoMapper.toReview(review, false);
     }
 
     @Transactional(readOnly = true)
     public List<ReviewResponse> listForWorker(Long workerId) {
         WorkerProfile worker = workerProfileRepository.findById(workerId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Worker not found."));
+        // Public: show only a shortened customer name on the worker profile.
         return reviewRepository.findByWorkerIdOrderByCreatedAtDesc(worker.getId()).stream()
-                .map(DtoMapper::toReview).toList();
+                .map(review -> DtoMapper.toReview(review, true)).toList();
     }
 
     @Transactional(readOnly = true)
     public List<ReviewResponse> myReviews() {
         User user = currentUserService.getCurrentUser();
         return reviewRepository.findByCustomerIdOrderByCreatedAtDesc(user.getId()).stream()
-                .map(DtoMapper::toReview).toList();
+                .map(review -> DtoMapper.toReview(review, false)).toList();
     }
 
     @Transactional(readOnly = true)
     public List<ReviewResponse> receivedReviews() {
         WorkerProfile worker = currentUserService.requireWorkerProfile();
+        // Workers see reviewers without the customer's full identity.
         return reviewRepository.findByWorkerIdOrderByCreatedAtDesc(worker.getId()).stream()
-                .map(DtoMapper::toReview).toList();
+                .map(review -> DtoMapper.toReview(review, true)).toList();
     }
 
     @Transactional(readOnly = true)
     public List<ReviewResponse> allReviews() {
         return reviewRepository.findAllByOrderByCreatedAtDesc().stream()
-                .map(DtoMapper::toReview).toList();
+                .map(review -> DtoMapper.toReview(review, false)).toList();
     }
 
     private void recalculateWorkerRating(WorkerProfile worker) {

@@ -30,7 +30,6 @@ export default function AdminWorkers() {
         (tab === 'APPROVED' && worker.approved);
       const textMatch = !text ||
         worker.fullName.toLowerCase().includes(text) ||
-        worker.email.toLowerCase().includes(text) ||
         (worker.city || '').toLowerCase().includes(text) ||
         worker.categoryName.toLowerCase().includes(text);
       return stateMatch && textMatch;
@@ -109,7 +108,7 @@ export default function AdminWorkers() {
                         <span className="avatar avatar-sm">{initials(worker.fullName)}</span>
                         <div>
                           <div className="cell-main">{worker.fullName}</div>
-                          <div className="cell-sub">{worker.email}</div>
+                          <div className="cell-sub">{worker.city || 'No base city'}</div>
                         </div>
                       </div>
                     </td>

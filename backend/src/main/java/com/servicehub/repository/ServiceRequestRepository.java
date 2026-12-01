@@ -29,6 +29,9 @@ public interface ServiceRequestRepository extends JpaRepository<ServiceRequest, 
     @Query("SELECT r FROM ServiceRequest r WHERE r.id = :id")
     Optional<ServiceRequest> findByIdForUpdate(@Param("id") Long id);
 
+    /** Used by the private request-image endpoint to resolve ownership from the URL. */
+    Optional<ServiceRequest> findFirstByImageUrl(String imageUrl);
+
     /**
      * Open requests a worker is eligible for right now: same category, a matching service
      * area, and either distributed to all matching workers or explicitly sent to this worker.

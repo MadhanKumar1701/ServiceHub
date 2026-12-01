@@ -35,6 +35,10 @@ public class DataSeeder implements CommandLineRunner {
     @Value("${app.admin.password:}")
     private String adminPassword;
 
+    /** Optional explicit admin phone; otherwise a free number is generated. */
+    @Value("${app.admin.phone:}")
+    private String adminPhone;
+
     @Override
     @Transactional
     public void run(String... args) {
@@ -78,7 +82,7 @@ public class DataSeeder implements CommandLineRunner {
         admin.setFirstName("ServiceHub");
         admin.setLastName("Admin");
         admin.setEmail(email);
-        admin.setPhone("9999999999");
+        admin.setPhone(resolveAdminPhone());
         admin.setPassword(passwordEncoder.encode(adminPassword));
         admin.setRole(Role.ADMIN);
         admin.setCity("Chennai");
@@ -87,5 +91,26 @@ public class DataSeeder implements CommandLineRunner {
         admin.setActive(true);
         userRepository.save(admin);
         log.info("Created initial admin account {}", email);
+    }
+
+    /**
+     * The bootstrap admin used to carry a hard-coded phone number, which could
+     * collide with a real registration. ADMIN_PHONE is honoured when set; else a
+     * free 10-digit number is generated, never overwriting an existing account.
+     */
+    private String resolveAdminPhone() {
+        String configured = adminPhone == null ? "" : adminPhone.trim();
+        if (!configured.isEmpty() && !userRepository.existsByPhone(configured)) {
+            return configured;
+        }
+        java.util.Random random = new java.util.Random();
+        for (int attempt = 0; attempt < 50; attempt++) {
+            String candidate = "9" + String.format("%09d", random.nextInt(1_000_000_000));
+            if (!userRepository.existsByPhone(candidate)) {
+                return candidate;
+            }
+        }
+        throw new IllegalStateException(
+                "Could not allocate a unique phone number for the bootstrap admin. Set ADMIN_PHONE.");
     }
 }

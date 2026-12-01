@@ -166,8 +166,18 @@ export default function WorkerRequestDetail() {
               <p>{request.description}</p>
               <dl className="detail-list">
                 <div className="detail-row"><dt>{t('common.customer')}</dt><dd>{request.customerName}</dd></div>
-                <div className="detail-row"><dt>{t('common.contact')}</dt><dd>{request.customerPhone}</dd></div>
-                <div className="detail-row"><dt>{t('common.address')}</dt><dd>{request.addressLine}, {[request.area, request.city, request.pincode].filter(Boolean).join(', ')}</dd></div>
+                <div className="detail-row">
+                  <dt>{t('common.contact')}</dt>
+                  <dd>{request.customerPhone || t('requestDetail.contactAfterBooking')}</dd>
+                </div>
+                <div className="detail-row">
+                  <dt>{t('common.address')}</dt>
+                  <dd>
+                    {request.addressLine
+                      ? `${request.addressLine}, ${[request.area, request.city, request.pincode].filter(Boolean).join(', ')}`
+                      : t('requestDetail.addressAfterBooking', { city: request.city })}
+                  </dd>
+                </div>
                 <div className="detail-row"><dt>{t('requestDetail.preferredSlot')}</dt><dd>{formatDate(request.preferredDate, locale)} · {formatTime(request.preferredTime, locale)}</dd></div>
                 <div className="detail-row"><dt>{t('requestDetail.duration')}</dt><dd>{request.durationHours} {request.durationHours === 1 ? t('common.hour') : t('common.hours')}</dd></div>
                 <div className="detail-row"><dt>{t('requestDetail.budget')}</dt><dd>{formatBudget(request.budget, { locale, emptyLabel: t('common.noBudget') })}</dd></div>
@@ -293,9 +303,17 @@ export default function WorkerRequestDetail() {
             <div className="card-head"><h2>{t('common.customer')}</h2></div>
             <div className="card-body">
               <div className="strong">{request.customerName}</div>
-              <div className="muted small">{request.customerPhone}</div>
-              <div className="muted small mt-1">{request.addressLine}</div>
-              <div className="muted small">{[request.area, request.city, request.pincode].filter(Boolean).join(', ')}</div>
+              {request.customerPhone ? (
+                <>
+                  <div className="muted small">{request.customerPhone}</div>
+                  <div className="muted small mt-1">{request.addressLine}</div>
+                  <div className="muted small">{[request.area, request.city, request.pincode].filter(Boolean).join(', ')}</div>
+                </>
+              ) : (
+                <div className="muted small mt-1">
+                  {t('requestDetail.contactAfterBooking')}
+                </div>
+              )}
             </div>
           </div>
         </div>

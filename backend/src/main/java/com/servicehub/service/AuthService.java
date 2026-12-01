@@ -94,8 +94,10 @@ public class AuthService {
         profile.setAvailableFrom(trimToNull(request.availableFrom()));
         profile.setAvailableTo(trimToNull(request.availableTo()));
         profile.setProfilePhotoUrl(trimToNull(request.profilePhotoUrl()));
+        // New worker profiles require explicit admin approval before they
+        // become discoverable or can submit quotations.
         profile.setAvailable(true);
-        profile.setApproved(true);
+        profile.setApproved(false);
         profile.setAverageRating(BigDecimal.ZERO);
         profile.setTotalReviews(0);
         workerProfileRepository.save(profile);
@@ -186,6 +188,8 @@ public class AuthService {
     }
 
     private void ensurePhoneAvailable(String phone, Long currentUserId) {
+        // Phone numbers are the second account key, so a collision must fail
+        // before the insert rather than as a database constraint error.
         boolean taken = currentUserId == null
                 ? userRepository.existsByPhone(phone)
                 : userRepository.existsByPhoneAndIdNot(phone, currentUserId);

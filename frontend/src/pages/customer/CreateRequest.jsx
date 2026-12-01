@@ -118,7 +118,9 @@ export default function CreateRequest() {
     const body = new FormData();
     body.append('file', file);
     try {
-      const { data } = await api.post('/files/upload', body, {
+      // Request reference images are private: the backend stores them outside
+      // the public upload folder and serves them only to authorised users.
+      const { data } = await api.post('/files/upload?purpose=request', body, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
       update('imageUrl', data.url);

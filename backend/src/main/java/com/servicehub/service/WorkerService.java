@@ -209,7 +209,7 @@ public class WorkerService {
     public WorkerDashboardResponse dashboard() {
         WorkerProfile worker = currentUserService.requireWorkerProfile();
 
-        long newRequests = requestRepository.findOpenMatchingForWorker(
+        long newRequests = !worker.isApproved() ? 0 : requestRepository.findOpenMatchingForWorker(
                 worker.getId(), worker.getPrimaryCategory().getId(), RequestStatus.OPEN,
                 RequestStatus.QUOTATIONS_RECEIVED, com.servicehub.enums.DistributionMode.ALL_MATCHING).size();
 

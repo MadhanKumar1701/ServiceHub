@@ -21,6 +21,8 @@ public record UserResponse(
         Long workerProfileId,
         BigDecimal averageRating,
         Integer totalReviews,
-        LocalDateTime createdAt
+        LocalDateTime createdAt,
+        /** Null for non-workers; false means the profile awaits admin approval. */
+        Boolean workerApproved
 ) {
 }

@@ -87,10 +87,17 @@ export default function DashboardLayout() {
     navigate('/login');
   };
 
+  // "New request" lives under /customer/requests, so a plain prefix match would
+  // light up "My requests" as well. The list matches only the list and detail pages.
+  const isItemActive = (item) => {
+    if (item.to === '/customer/requests') {
+      return /^\/customer\/requests(\/\d+)?\/?$/.test(location.pathname);
+    }
+    return item.end ? location.pathname === item.to : location.pathname.startsWith(item.to);
+  };
+
   const activeLabel =
-    navItems.find((item) =>
-      item.end ? location.pathname === item.to : location.pathname.startsWith(item.to),
-    )?.label || (isWorker ? t('nav.dashboard') : 'Dashboard');
+    navItems.find(isItemActive)?.label || (isWorker ? t('nav.dashboard') : 'Dashboard');
 
   return (
     <div className="dash-shell">
@@ -126,7 +133,8 @@ export default function DashboardLayout() {
               key={item.to}
               to={item.to}
               end={item.end}
-              className={({ isActive }) => `side-link ${isActive ? 'active' : ''}`}
+              aria-current={isItemActive(item) ? 'page' : undefined}
+              className={() => `side-link ${isItemActive(item) ? 'active' : ''}`}
             >
               <i className={`bi ${item.icon}`} aria-hidden="true" />
               <span>{item.label}</span>

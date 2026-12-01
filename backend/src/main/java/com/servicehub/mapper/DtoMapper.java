@@ -8,6 +8,16 @@ import java.util.List;
 /**
  * Small, explicit mapper. Keeps entities out of API responses and avoids
  * exposing passwords or lazy-loading surprises.
+ *
+ * <p>Two privacy rules are enforced here, at the single point where API
+ * payloads are built:
+ * <ul>
+ *   <li>Public worker payloads never carry email addresses or phone numbers.
+ *       Contact details are released only inside a booking, where both parties
+ *       are confirmed participants.</li>
+ *   <li>Service request payloads hide the customer's exact address, contact
+ *       number and reference image from workers who have not booked the job.</li>
+ * </ul>
  */
 public final class DtoMapper {
 
@@ -33,7 +43,8 @@ public final class DtoMapper {
                 workerProfile == null ? null : workerProfile.getId(),
                 workerProfile == null ? null : workerProfile.getAverageRating(),
                 workerProfile == null ? null : workerProfile.getTotalReviews(),
-                user.getCreatedAt()
+                user.getCreatedAt(),
+                workerProfile == null ? null : workerProfile.isApproved()
         );
     }
 
@@ -48,8 +59,6 @@ public final class DtoMapper {
                 worker.getId(),
                 user.getId(),
                 user.getFullName(),
-                user.getEmail(),
-                user.getPhone(),
                 worker.getOccupation(),
                 worker.getPrimaryCategory().getId(),
                 worker.getPrimaryCategory().getName(),
@@ -77,8 +86,6 @@ public final class DtoMapper {
                 worker.getId(),
                 user.getId(),
                 user.getFullName(),
-                user.getEmail(),
-                user.getPhone(),
                 worker.getOccupation(),
                 worker.getPrimaryCategory().getId(),
                 worker.getPrimaryCategory().getName(),
@@ -118,22 +125,29 @@ public final class DtoMapper {
         );
     }
 
+    /**
+     * @param includePrivateDetails true only for the request owner and admins.
+     *                              Workers receiving the request get the job
+     *                              details without the customer's exact address,
+     *                              phone number or reference image.
+     */
     public static ServiceRequestResponse toRequest(ServiceRequest request,
                                                    long recipientCount,
                                                    long quotationCount,
                                                    Long myQuotationId,
-                                                   String myQuotationStatus) {
+                                                   String myQuotationStatus,
+                                                   boolean includePrivateDetails) {
         return new ServiceRequestResponse(
                 request.getId(),
                 request.getCustomer().getId(),
                 request.getCustomer().getFullName(),
-                request.getCustomer().getPhone(),
+                includePrivateDetails ? request.getCustomer().getPhone() : null,
                 request.getCategory().getId(),
                 request.getCategory().getName(),
                 request.getTitle(),
                 request.getDescription(),
-                request.getAddressLine(),
-                request.getArea(),
+                includePrivateDetails ? request.getAddressLine() : null,
+                includePrivateDetails ? request.getArea() : null,
                 request.getCity(),
                 request.getPincode(),
                 request.getPreferredDate(),
@@ -141,7 +155,7 @@ public final class DtoMapper {
                 request.getDurationHours(),
                 request.getBudget(),
                 request.getUrgency(),
-                request.getImageUrl(),
+                includePrivateDetails ? request.getImageUrl() : null,
                 request.getDistributionMode(),
                 request.getStatus(),
                 recipientCount,
@@ -213,7 +227,12 @@ public final class DtoMapper {
         );
     }
 
-    public static ReviewResponse toReview(Review review) {
+    /**
+     * @param maskCustomerName true for the public worker profile and the
+     *                         worker's received-review list, where only a
+     *                         shortened customer name is needed.
+     */
+    public static ReviewResponse toReview(Review review, boolean maskCustomerName) {
         return new ReviewResponse(
                 review.getId(),
                 review.getBooking().getId(),
@@ -221,7 +240,8 @@ public final class DtoMapper {
                 review.getWorker().getId(),
                 review.getWorker().getUser().getFullName(),
                 review.getCustomer().getId(),
-                review.getCustomer().getFullName(),
+                maskCustomerName ? shortenName(review.getCustomer().getFullName())
+                        : review.getCustomer().getFullName(),
                 review.getRating(),
                 review.getComment(),
                 review.getCreatedAt()
@@ -238,5 +258,17 @@ public final class DtoMapper {
                 notification.isRead(),
                 notification.getCreatedAt()
         );
+    }
+
+    /** "Madhan Kumar" becomes "Madhan K." so reviews reveal no full identity. */
+    private static String shortenName(String fullName) {
+        if (fullName == null || fullName.isBlank()) {
+            return "Customer";
+        }
+        String[] parts = fullName.trim().split("\\s+");
+        if (parts.length == 1) {
+            return parts[0];
+        }
+        return parts[0] + " " + Character.toUpperCase(parts[parts.length - 1].charAt(0)) + ".";
     }
 }

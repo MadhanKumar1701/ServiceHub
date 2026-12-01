@@ -1,7 +1,7 @@
 package com.servicehub;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.servicehub.entity.User;
 import com.servicehub.entity.WorkerProfile;
 import com.servicehub.enums.Role;
@@ -10,7 +10,7 @@ import com.servicehub.repository.WorkerProfileRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -71,7 +71,7 @@ class MarketplaceFlowIntegrationTest {
         JsonNode recipients = perform(get("/api/requests/" + requestId + "/recipients"),
                 null, customerToken, 200);
         assertEquals(2, recipients.size());
-        List<String> recipientNames = recipients.findValuesAsText("fullName");
+        List<String> recipientNames = recipients.findValuesAsString("fullName");
         assertTrue(recipientNames.contains("Shivam Kumar"));
         assertTrue(recipientNames.contains("Ravi Kumar"));
         assertFalse(recipientNames.contains("Electrician Kumar"));
@@ -255,7 +255,7 @@ class MarketplaceFlowIntegrationTest {
         // Location-based suggestions expose the same matching worker publicly.
         JsonNode suggestions = perform(get("/api/workers/suggestions?city=LateVille&pincode=600100"),
                 null, null, 200);
-        assertTrue(suggestions.findValuesAsText("fullName").contains("Late Kumar"));
+        assertTrue(suggestions.findValuesAsString("fullName").contains("Late Kumar"));
         assertEquals(workerProfileId, suggestions.get(0).get("workerProfileId").asLong());
     }
 
@@ -289,6 +289,55 @@ class MarketplaceFlowIntegrationTest {
         mockMvc.perform(multipart("/api/files/upload").file(fakeImage)
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("Request reference images need authentication and participant access")
+    void requestImagesAreAccessControlled() throws Exception {
+        long cleaningId = categoryId("Cleaning");
+        JsonNode customer = registerCustomer("imageowner@flow.test");
+        String ownerToken = customer.get("token").asText();
+        JsonNode otherCustomer = registerCustomer("imageother@flow.test");
+        String otherToken = otherCustomer.get("token").asText();
+
+        byte[] png = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3, 4};
+        MockMultipartFile image = new MockMultipartFile("file", "reference.png", "image/png", png);
+        MvcResult upload = mockMvc.perform(multipart("/api/files/upload")
+                        .file(image).param("purpose", "request")
+                        .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isOk()).andReturn();
+        String url = objectMapper.readTree(upload.getResponse().getContentAsString())
+                .get("url").asText();
+        assertTrue(url.startsWith("/api/files/request-image/"), url);
+
+        Map<String, Object> body = requestBody(cleaningId, "ImageVille", "600700");
+        body.put("imageUrl", url);
+        long requestId = perform(post("/api/requests"), body, ownerToken, 201).get("id").asLong();
+
+        mockMvc.perform(get(url)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get(url).header("Authorization", "Bearer " + otherToken))
+                .andExpect(status().isForbidden());
+
+        JsonNode recipient = registerWorker("imagerecipient@flow.test", "Image", cleaningId,
+                "ImageVille", "600700");
+        String recipientToken = recipient.get("token").asText();
+        assertEquals(requestId, perform(get("/api/requests/inbox"), null, recipientToken, 200)
+                .get(0).get("id").asLong());
+        mockMvc.perform(get(url).header("Authorization", "Bearer " + recipientToken))
+                .andExpect(status().isOk())
+                .andExpect(result -> assertEquals("image/png", result.getResponse().getContentType()));
+
+        // A worker in another city was never a recipient and cannot read it.
+        JsonNode outsider = registerWorker("imageoutsider@flow.test", "Outside", cleaningId,
+                "OtherVille", "600701");
+        mockMvc.perform(get(url).header("Authorization", "Bearer " + outsider.get("token").asText()))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get(url).header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/files/request-image/not-a-real-name.png")
+                        .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isNotFound());
     }
 
     @Test
@@ -354,26 +403,102 @@ class MarketplaceFlowIntegrationTest {
         JsonNode customer = registerCustomer("notadmin@flow.test");
         perform(get("/api/admin/dashboard"), null, customer.get("token").asText(), 403);
 
-        User admin = new User();
-        admin.setFirstName("ServiceHub");
-        admin.setLastName("Admin");
-        admin.setEmail("admin@flow.test");
-        admin.setPhone(nextPhone());
-        admin.setPassword(passwordEncoder.encode("Admin@12345"));
-        admin.setRole(Role.ADMIN);
-        admin.setCity("Chennai");
-        admin.setState("Tamil Nadu");
-        admin.setPincode("600001");
-        admin.setActive(true);
-        userRepository.save(admin);
-
-        String adminToken = login("admin@flow.test", "Admin@12345");
+        String adminToken = createAdmin("admin@flow.test");
         JsonNode dashboard = perform(get("/api/admin/dashboard"), null, adminToken, 200);
         assertTrue(dashboard.has("totalRequests"));
         assertTrue(dashboard.get("totalWorkers").asLong() >= 0);
 
         perform(get("/api/admin/customers"), null, adminToken, 200);
         perform(get("/api/admin/workers"), null, adminToken, 200);
+    }
+
+    @Test
+    @DisplayName("New workers are pending: hidden, no inbox, cannot quote until an admin approves")
+    void workerApprovalWorkflow() throws Exception {
+        long cleaningId = categoryId("Cleaning");
+        String customerToken = registerCustomer("approvalcustomer@flow.test").get("token").asText();
+
+        JsonNode worker = registerWorker("pendingworker@flow.test", "Pending", cleaningId,
+                "ApproveVille", "600400", false);
+        long profileId = worker.get("user").get("workerProfileId").asLong();
+        String workerToken = worker.get("token").asText();
+        assertFalse(worker.get("user").get("workerApproved").asBoolean(),
+                "registration must not grant approval");
+
+        Map<String, Object> loginBody = new LinkedHashMap<>();
+        loginBody.put("email", "pendingworker@flow.test");
+        loginBody.put("password", "Pass@1234");
+        JsonNode loginResponse = perform(post("/api/auth/login"), loginBody, null, 200);
+        assertFalse(loginResponse.get("user").get("workerApproved").asBoolean());
+        assertEquals(3600, loginResponse.get("expiresInSeconds").asInt(),
+                "default JWT lifetime is one hour");
+
+        perform(get("/api/workers/id/" + profileId), null, null, 404);
+        JsonNode suggestions = perform(
+                get("/api/workers/suggestions?city=ApproveVille&pincode=600400"), null, null, 200);
+        assertFalse(suggestions.findValuesAsString("fullName").contains("Pending Kumar"));
+
+        long requestId = perform(post("/api/requests"),
+                requestBody(cleaningId, "ApproveVille", "600400"), customerToken, 201).get("id").asLong();
+        assertEquals(0, perform(get("/api/requests/inbox"), null, workerToken, 200).size(),
+                "a pending worker has no marketplace inbox");
+        JsonNode denied = perform(post("/api/quotations"), quotationBody(requestId, "900.00"),
+                workerToken, 403);
+        assertTrue(denied.get("message").asText().contains("approval"));
+
+        String adminToken = createAdmin("approvals@flow.test");
+        JsonNode approved = perform(put("/api/admin/workers/" + profileId + "/approval?approved=true"),
+                null, adminToken, 200);
+        assertTrue(approved.get("approved").asBoolean());
+        perform(get("/api/workers/id/" + profileId), null, null, 200);
+        assertEquals(1, perform(get("/api/requests/inbox"), null, workerToken, 200).size());
+        submitQuotation(workerToken, requestId, "900.00");
+
+        JsonNode suspended = perform(put("/api/admin/workers/" + profileId + "/approval?approved=false"),
+                null, adminToken, 200);
+        assertFalse(suspended.get("approved").asBoolean());
+        perform(get("/api/workers/id/" + profileId), null, null, 404);
+        assertEquals(0, perform(get("/api/requests/inbox"), null, workerToken, 200).size());
+    }
+
+    @Test
+    @DisplayName("Public worker APIs and worker-visible requests never expose customer contact data")
+    void contactDetailsArePrivate() throws Exception {
+        long cleaningId = categoryId("Cleaning");
+        JsonNode customer = registerCustomer("privatecustomer@flow.test");
+        String customerToken = customer.get("token").asText();
+
+        JsonNode worker = registerWorker("privacy@flow.test", "Privacy", cleaningId,
+                "PrivateVille", "600500");
+        long profileId = worker.get("user").get("workerProfileId").asLong();
+        String workerToken = worker.get("token").asText();
+
+        JsonNode search = perform(get("/api/workers/search?q=Privacy"), null, null, 200);
+        assertEquals(1, search.size());
+        assertFalse(search.get(0).has("email"));
+        assertFalse(search.get(0).has("phone"));
+
+        JsonNode detail = perform(get("/api/workers/id/" + profileId), null, null, 200);
+        assertFalse(detail.has("email"));
+        assertFalse(detail.has("phone"));
+
+        Map<String, Object> body = requestBody(cleaningId, "PrivateVille", "600500");
+        body.put("imageUrl", "/uploads/u1/reference.png");
+        long requestId = perform(post("/api/requests"), body, customerToken, 201).get("id").asLong();
+
+        JsonNode customerView = perform(get("/api/requests/" + requestId), null, customerToken, 200);
+        assertEquals(customer.get("user").get("phone").asText(), customerView.get("customerPhone").asText());
+        assertEquals("12, MG Road", customerView.get("addressLine").asText());
+        assertEquals("/uploads/u1/reference.png", customerView.get("imageUrl").asText());
+
+        JsonNode workerView = perform(get("/api/requests/" + requestId), null, workerToken, 200);
+        assertTrue(workerView.get("customerPhone").isNull());
+        assertTrue(workerView.get("addressLine").isNull());
+        assertTrue(workerView.get("area").isNull());
+        assertTrue(workerView.get("imageUrl").isNull());
+        assertEquals("PrivateVille", workerView.get("city").asText());
+
+        perform(get("/api/reviews/worker/" + profileId), null, null, 200);
     }
 
     // ---------------------------------------------------------------- helpers
@@ -395,8 +520,42 @@ class MarketplaceFlowIntegrationTest {
 
     private JsonNode registerWorker(String email, String firstName, long categoryId,
                                     String city, String pincode) throws Exception {
-        return perform(post("/api/auth/register/worker"),
+        // New profiles await admin approval; most scenarios need an approved
+        // worker, so the fixture performs the same state change an admin does.
+        return registerWorker(email, firstName, categoryId, city, pincode, true);
+    }
+
+    private JsonNode registerWorker(String email, String firstName, long categoryId,
+                                    String city, String pincode, boolean approve) throws Exception {
+        JsonNode registered = perform(post("/api/auth/register/worker"),
                 workerBody(email, firstName, categoryId, city, pincode), null, 201);
+        if (approve) {
+            approveWorker(registered.get("user").get("workerProfileId").asLong());
+        }
+        return registered;
+    }
+
+    private void approveWorker(long workerProfileId) {
+        WorkerProfile profile = workerProfileRepository.findById(workerProfileId).orElseThrow();
+        profile.setApproved(true);
+        profile.setAvailable(true);
+        workerProfileRepository.save(profile);
+    }
+
+    private String createAdmin(String email) throws Exception {
+        User admin = new User();
+        admin.setFirstName("ServiceHub");
+        admin.setLastName("Admin");
+        admin.setEmail(email);
+        admin.setPhone(nextPhone());
+        admin.setPassword(passwordEncoder.encode("Admin@12345"));
+        admin.setRole(Role.ADMIN);
+        admin.setCity("Chennai");
+        admin.setState("Tamil Nadu");
+        admin.setPincode("600001");
+        admin.setActive(true);
+        userRepository.save(admin);
+        return login(email, "Admin@12345");
     }
 
     private long submitQuotation(String token, long requestId, String amount) throws Exception {

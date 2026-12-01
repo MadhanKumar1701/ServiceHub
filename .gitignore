@@ -15,8 +15,10 @@ backend/src/main/resources/application-local.properties
 .env.*
 !.env.example
 
-# Uploaded files
+# Uploaded files (public profile photos and private request images)
 backend/uploads/
+backend/uploads-private/
+uploads-private/
 
 # Local tooling installed for this machine
 .tools/

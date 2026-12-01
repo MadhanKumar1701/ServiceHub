@@ -57,7 +57,9 @@ export default function WorkerOverview() {
 
       {profile && !profile.approved ? (
         <div className="alert alert-warn">
-          {t('overview.suspendedAlert')}
+          {profile.available
+            ? t('overview.pendingApprovalAlert')
+            : t('overview.suspendedAlert')}
         </div>
       ) : null}
 

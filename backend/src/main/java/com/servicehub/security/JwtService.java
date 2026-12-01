@@ -18,11 +18,31 @@ public class JwtService {
     private final SecretKey key;
     private final long expirationMs;
 
+    /**
+     * The secret is environment-specific and must never be a placeholder: a
+     * shared, guessable signing key would let anyone mint valid tokens.
+     */
+    private static final String[] PLACEHOLDERS = {
+            "change_me", "change-me", "changeme", "your_secret", "your-secret",
+            "placeholder"
+    };
+
     public JwtService(@Value("${app.jwt.secret}") String secret,
                       @Value("${app.jwt.expiration-ms}") long expirationMs) {
         if (secret == null || secret.getBytes(StandardCharsets.UTF_8).length < 32) {
             throw new IllegalStateException(
-                    "app.jwt.secret must be at least 32 characters. Set JWT_SECRET or use the 'local' profile.");
+                    "app.jwt.secret must be at least 32 characters. Set the JWT_SECRET environment variable.");
+        }
+        String normalized = secret.toLowerCase(java.util.Locale.ROOT);
+        for (String placeholder : PLACEHOLDERS) {
+            if (normalized.contains(placeholder)) {
+                throw new IllegalStateException(
+                        "app.jwt.secret still contains a placeholder value. Set a unique random JWT_SECRET.");
+            }
+        }
+        if (expirationMs <= 0 || expirationMs > 86_400_000L) {
+            throw new IllegalStateException(
+                    "app.jwt.expiration-ms must be between 1 and 86400000 (24 hours).");
         }
         this.key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
         this.expirationMs = expirationMs;
@@ -55,6 +75,10 @@ public class JwtService {
 
     public long getExpirationSeconds() {
         return expirationMs / 1000;
+    }
+
+    public long getExpirationMs() {
+        return expirationMs;
     }
 
     private Claims parseClaims(String token) {

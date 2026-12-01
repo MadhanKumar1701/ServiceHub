@@ -128,7 +128,7 @@ export default function SignupWorker() {
         })),
         profilePhotoUrl: form.profilePhotoUrl || null,
       });
-      toast.success('Worker profile created. Your dashboard is ready.');
+      toast.success('Worker profile created. An admin must approve it before customers can see it.');
       navigate('/worker', { replace: true });
     } catch (err) {
       setErrors(fieldErrors(err));

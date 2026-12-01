@@ -487,8 +487,11 @@ export default function Landing() {
           <div className="trust-note mt-4">
             <i className="bi bi-shield-lock" />
             <span>
-              Passwords are hashed with BCrypt and sessions use signed JWTs. Customers can only see
-              their own requests and bookings; workers only see requests assigned to them.
+              Passwords are hashed with BCrypt and sessions use signed JWTs that expire after one
+              hour. Customers see only their own requests and bookings. Workers see only requests
+              in their category and service area, and customer contact details are shared only
+              after a booking is confirmed. This is a demonstration project: it is not a
+              production payment or identity platform.
             </span>
           </div>
         </div>

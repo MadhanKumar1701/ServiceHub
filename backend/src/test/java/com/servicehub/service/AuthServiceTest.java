@@ -173,7 +173,8 @@ class AuthServiceTest {
         WorkerProfile profile = profileCaptor.getValue();
         assertEquals(category, profile.getPrimaryCategory());
         assertEquals(3, profile.getExperienceYears());
-        assertTrue(profile.isApproved());
+        // Business rule: new workers await explicit admin approval.
+        assertFalse(profile.isApproved());
         assertTrue(profile.isAvailable());
         assertEquals(0, profile.getAverageRating().compareTo(BigDecimal.ZERO));
 

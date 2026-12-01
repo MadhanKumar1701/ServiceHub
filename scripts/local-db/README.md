@@ -41,12 +41,25 @@ fails it reports the error and force-kills nothing. The `MySQL80` service is nev
 ## Load the connection settings (CMD)
 
 ```cmd
-for /f "usebackq tokens=1,* delims==" %A in (".localdb\servicehub.env") do @if not "%A:~0,1%"=="#" set "%A=%B"
+call scripts\local-db\env.cmd
 ```
 
-In a batch file use `%%A` / `%%B`. The Spring Boot app reads `DB_URL`,
-`DB_USERNAME` and `DB_PASSWORD` from the environment, so no property file
-has to hold the password.
+This sets `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` and the equivalent
+`SPRING_DATASOURCE_*` names in the current window (no `setlocal`, so they
+persist). The password is read from the git-ignored `.localdb\servicehub.env`;
+the loopback URL and user are literal because they are not secrets.
+
+Do **not** source `.localdb\servicehub.env` with `set VAR=...`-style loops:
+cmd splits an unquoted `&`, which would truncate a JDBC URL that carries query
+parameters. For that reason this database's `DB_URL` uses no `&` parameters at
+all — Connector/J negotiates TLS by default, so `allowPublicKeyRetrieval` and
+`useSSL` are unnecessary against the local instance.
+
+Spring Boot reads the standard `SPRING_DATASOURCE_*` names from the
+environment. The backend no longer ships an `application-local.properties`
+profile file at all, so there is nothing that can shadow these values. The same
+helper also loads `JWT_SECRET` and the optional `ADMIN_*` bootstrap values from
+`.localdb\servicehub.env`.
 
 ## Verify by hand
 

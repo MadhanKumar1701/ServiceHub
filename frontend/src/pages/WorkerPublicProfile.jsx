@@ -119,7 +119,9 @@ export default function WorkerPublicProfile() {
                 </div>
                 <div className="detail-row">
                   <dt>Contact</dt>
-                  <dd>{profile.phone}</dd>
+                  <dd className="muted small">
+                    Shared with the professional once a booking is confirmed.
+                  </dd>
                 </div>
               </dl>
 

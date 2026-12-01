@@ -1,420 +1,411 @@
-# ServiceHub — Local Workforce Discovery & Quotation Marketplace
+# ServiceHub
 
-ServiceHub connects customers with trusted local professionals. A customer describes a job once;
-only workers in the same service category **and** a matching service location receive it. Those
-workers send quotations, the customer compares them, exactly one is accepted, and the resulting
-booking moves through a controlled lifecycle to completion and review.
+### Local Service Booking Platform
 
-Built as a final-year engineering project and for Java Full-Stack interviews.
+![Java](https://img.shields.io/badge/Java-25-ED8B00?logo=openjdk&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2.0-6DB33F?logo=springboot&logoColor=white)
+![React](https://img.shields.io/badge/React.js-18-61DAFB?logo=react&logoColor=black)
+![MySQL](https://img.shields.io/badge/MySQL-8.0-4479A1?logo=mysql&logoColor=white)
+![JavaScript](https://img.shields.io/badge/JavaScript-ES2022-F7DF1E?logo=javascript&logoColor=black)
+
+ServiceHub is a full-stack marketplace where customers find local service professionals, describe
+a job once, and receive competing quotations from workers who actually serve their area.
 
 ---
 
-## 1. Features
+## Overview
+
+Hiring a local electrician, plumber or cleaner usually means calling several numbers, repeating the
+same description, and negotiating without any way to compare. ServiceHub turns that into a single
+structured flow: the customer posts one request with the job details and location, only matching
+workers in that trade and service area receive it, each worker sends a quotation, and the customer
+compares price, experience, rating and availability before accepting exactly one.
+
+The accepted quotation becomes a booking that both sides track through confirmation, work in
+progress and completion. After completion the customer leaves a rating, and the worker's public
+profile reflects real reviews only. Customers, workers and administrators get separate role-based
+dashboards, and every ownership rule is enforced in the backend rather than in the browser.
+
+Built as an academic portfolio project to demonstrate a complete, working Java Full Stack
+application: Spring Boot REST APIs, Spring Security with JWT, a normalised MySQL schema, a React
+single-page frontend, and automated tests against both H2 and a real MySQL instance.
+
+---
+
+## Key Features
 
 ### Customer
-- Registration with full address (village / town / city / state / PIN), secure login.
-- Create service requests with category, description, location, preferred date/time, duration,
-  budget, urgency, optional reference image and distribution mode.
-- Automatic suggestions of available professionals who serve the customer's saved city/PIN.
-- Live preview of matching workers **before** posting (category + city/PIN).
-- Send to all matching workers or select up to five.
-- Compare quotations (worker, rating, experience, price, pricing type, availability, notes).
-- Accept exactly one quotation; competing quotations close automatically.
-- Track bookings: awaiting confirmation → confirmed → in progress → completed.
-- Cancel eligible bookings, submit one review per completed booking.
-- Notifications, profile editing, password change.
+
+- Account registration with full address (area, village/town, city, state, PIN) and secure login.
+- Create a service request with category, title, description, location, preferred date and time,
+  duration, budget, urgency, distribution mode and an optional reference photo.
+- Live preview of matching professionals before posting, plus **send to all matching workers** or
+  **choose up to five**.
+- Compare quotations side by side: worker rating, experience, price, pricing type, availability,
+  estimated total and notes. The lowest quote is labelled.
+- Accept one quotation; competing quotations close automatically and a booking is created.
+- Track bookings through awaiting confirmation, confirmed, in progress and completed; cancel where
+  the rules allow.
+- Submit one review per completed booking, manage notifications and profile details.
+- A private reference photo is visible only to the customer, an administrator, and the workers who
+  can see that request.
 
 ### Worker
-- Professional registration: trade, skills, experience, description, hourly/daily rates,
-  working days/hours, languages, photo and multiple service areas.
-- Incoming requests matched live to the worker's category and service areas, including work posted before the worker registered.
-- Submit/update/withdraw one quotation per request.
-- Confirm or decline selected jobs, start and complete work.
-- Earnings from completed jobs, real rating/review summary, availability and service area editor.
+
+- Professional profile with trade, skills, experience, description, hourly and daily rates,
+  working days and hours, languages, photo and multiple service areas.
+- Incoming requests matched live to the worker's category and service areas, including requests
+  posted before the worker registered.
+- One quotation per request: submit, update or withdraw it with price, availability and notes.
+- Confirm or decline an accepted job, then start and complete the work.
+- Earnings calculated from completed jobs, real ratings and reviews, availability toggle and
+  service-area management.
+- English/Tamil interface toggle for the worker workspace.
 
 ### Admin
-- Platform overview with live counts, completed value, category breakdown.
-- Customer and worker directories; approve or suspend worker profiles.
-- Service category management (create, edit, activate/deactivate).
-- Request, quotation, booking and review monitoring.
 
-### Cross-cutting
-- Stateless JWT authentication, BCrypt password hashing, role-based authorization.
-- Ownership validation in the service layer (never trust client IDs).
-- Database-backed notifications with unread count and mark-as-read.
-- MySQl row lock + unique constraints prevent double booking.
-- Bean Validation, centralized exception handling with consistent error payloads.
-- Swagger / OpenAPI documentation.
+- Platform overview with live counts, completed value, average rating and requests by category.
+- Customer and worker directories with search and worker approval/suspension.
+- Service category management (create, edit, activate or deactivate).
+- Monitoring of requests, quotations, bookings and reviews.
 
 ---
 
-## 2. Technology stack
+## Technology Stack
 
 | Layer | Technology |
 |---|---|
-| Frontend | React 18, Vite 6, React Router 6, Axios, Context API, custom CSS, Bootstrap Icons |
-| Backend | Java 21, Spring Boot 3.4, Spring Web, Spring Data JPA/Hibernate, Spring Security, JWT (jjwt 0.12), BCrypt, Bean Validation, Lombok, Springdoc OpenAPI |
-| Database | MySQL 8.x (InnoDB, foreign keys, unique constraints, indexes) |
-| Build | Maven, npm |
-| Tests | JUnit 5, Mockito, MockMvc, H2 (test profile) |
-
-No TypeScript, Tailwind, Docker, Kafka, Redis, WebSockets or AI/ML is used.
+| Frontend | React 18, Vite 6, React Router 7, Axios, Context API, custom CSS, Bootstrap Icons |
+| Backend | Java 25, Spring Boot 4.2.0, Spring MVC, Spring Data JPA / Hibernate, Spring Security 7 |
+| Security | Stateless JWT (JJWT 0.13), BCrypt, method-level role checks, Bean Validation |
+| Database | MySQL 8.0 (InnoDB, foreign keys, unique constraints, indexes) |
+| API docs | Springdoc OpenAPI 3 / Swagger UI |
+| Build | Maven 3.9, npm |
+| Testing | JUnit 6, Mockito, MockMvc, H2 (test profile), real-MySQL API regression script |
 
 ---
 
-## 3. Architecture
-
-Monolithic layered architecture:
+## Application Workflow
 
 ```
-HTTP → Controller → Service (business rules, @Transactional) → Repository (Spring Data JPA) → MySQL
-                        ↕
-                  DTO / Mapper (entities never leave the API)
+Customer submits a service requirement
+        ↓
+Matching workers receive the request
+        ↓
+Workers submit quotations
+        ↓
+Customer compares and accepts a quotation
+        ↓
+Service booking is created
+        ↓
+Worker confirms and completes the service
+        ↓
+Customer submits a review
 ```
 
-- Controllers only translate HTTP.
-- Services enforce ownership, matching, state transitions and transactions.
-- Repositories encapsulate queries (including the matching query and pessimistic lock).
-- DTOs and `DtoMapper` keep passwords and lazy JPA relations out of responses.
-- `@RestControllerAdvice` centralizes errors.
+Matching is explicit, not GPS-based: a worker qualifies when their primary category matches the
+request, their profile is approved and available, their account is active, and one of their service
+areas matches the request city or PIN code. A request sent to all matching workers stays visible to
+workers who become eligible later. Accepting a quotation locks the request row and unique database
+constraints prevent a second booking for the same request.
 
-### Folder structure
+---
+
+## Project Architecture
+
+```
+React Frontend (SPA)
+        ↓  REST / JSON
+Spring Boot Controllers
+        ↓
+Service Layer (business rules, @Transactional)
+        ↓
+Repository Layer (Spring Data JPA)
+        ↓
+MySQL Database
+```
+
+A layered monolith: controllers only translate HTTP, services enforce ownership, matching and state
+transitions, repositories hold the queries, and DTOs keep entities and password hashes out of API
+responses. Spring Security authenticates every request with a signed JWT, applies role-based access
+rules, and a central exception handler returns consistent error payloads.
+
+---
+
+## Project Structure
 
 ```
 ServiceHub/
 ├── backend/
 │   ├── src/main/java/com/servicehub/
-│   │   ├── config/        SecurityConfig, OpenApiConfig, WebConfig, DataSeeder
-│   │   ├── controller/    Auth, public workers, worker account, requests, quotations,
-│   │   │                  bookings, reviews, notifications, files, admin
-│   │   ├── dto/           Request/response records
-│   │   ├── entity/        User, WorkerProfile, ServiceCategory, WorkerServiceArea,
-│   │   │                  ServiceRequest, RequestRecipient, Quotation, Booking,
-│   │   │                  Review, Notification
-│   │   ├── enums/         Role, RequestStatus, QuotationStatus, BookingStatus,
-│   │   │                  PricingType, DistributionMode, Urgency
-│   │   ├── exception/     ApiException, ApiError, GlobalExceptionHandler
-│   │   ├── mapper/        DtoMapper
-│   │   ├── repository/    Spring Data JPA repositories
-│   │   ├── security/      JwtService, JWT filter, entry point, CurrentUserService
-│   │   ├── service/       Auth, Worker, Category, Request, Quotation, Booking,
-│   │   │                  Review, Notification, Admin, FileStorage
-│   │   └── util/          (reserved)
+│   │   ├── config/         Security, OpenAPI, web config, admin seeding
+│   │   ├── controller/     Auth, requests, quotations, bookings, reviews, files, admin
+│   │   ├── dto/            Request and response records
+│   │   ├── entity/         JPA entities
+│   │   ├── enums/          Roles, statuses, pricing and distribution types
+│   │   ├── exception/      API errors and global handling
+│   │   ├── mapper/         Entity → DTO mapping
+│   │   ├── repository/     Spring Data repositories
+│   │   ├── security/       JWT service, filter, current-user helpers
+│   │   └── service/        Business logic
 │   ├── src/main/resources/application.properties
-│   ├── src/test/          Unit tests + full marketplace integration test
+│   ├── src/test/           Unit and integration tests
 │   └── pom.xml
 ├── frontend/
 │   ├── src/
-│   │   ├── components/    Navbar, Footer, ProtectedRoute, Modal, StatusBadge, ...
-│   │   ├── context/       AuthContext, ToastContext
-│   │   ├── hooks/         useApi
-│   │   ├── layouts/       DashboardLayout (role-based sidebar)
-│   │   ├── pages/         public, customer, worker, admin, shared
-│   │   ├── services/      Axios client
-│   │   ├── styles/        global.css design system
-│   │   ├── utils/         formatting/status helpers
-│   │   ├── App.jsx        routes
-│   │   └── main.jsx
+│   │   ├── components/     Shared UI components
+│   │   ├── context/        Auth, toast and worker-language contexts
+│   │   ├── layouts/        Role-based dashboard shell
+│   │   ├── pages/          Public, customer, worker, admin and shared pages
+│   │   ├── services/       Axios API client
+│   │   ├── styles/         Design system
+│   │   └── utils/          Formatting and status helpers
 │   ├── index.html
 │   ├── package.json
 │   └── vite.config.js
 ├── database/
-│   └── schema.sql         Generated schema of the current tables
-├── api-tests.http         VS Code REST Client requests
-├── .gitignore
+│   └── schema.sql          Structure-only MySQL schema
+├── docs/
+│   └── screenshots/        Application screenshots used below
+├── scripts/
+│   ├── demo/               Fictional demo-data seeder
+│   ├── local-db/           Isolated MySQL, backend and stop helpers
+│   ├── regression/         Real-MySQL API regression suite
+│   └── security/           Dependency audit script
+├── api-tests.http          REST Client request collection
 └── README.md
 ```
 
 ---
 
-## 4. Database
+## Screenshots
 
-Database name: **`servicehub_db`** (never modify the unrelated `travigo` database).
+All screenshots were captured from the running application against the isolated MySQL database
+using fictional demo accounts. No passwords, tokens, real phone numbers or personal data appear.
 
-Tables created by Hibernate (`ddl-auto=update`, existing data is never dropped):
+### Public site
 
-| Table | Purpose |
+![Landing page](docs/screenshots/01-landing-page.png)
+
+![Featured professionals](docs/screenshots/06-worker-discovery.png)
+
+### Customer
+
+| Login | Registration |
 |---|---|
-| `users` | All accounts; unique email, role, address, BCrypt password |
-| `worker_profiles` | One per worker, primary category, rates, availability, rating summary |
-| `service_categories` | Service catalogue managed by admins |
-| `worker_service_areas` | Many serviceable locations per worker |
-| `service_requests` | Customer requests with status lifecycle |
-| `request_recipients` | Which workers received a request (unique request + worker) |
-| `quotations` | One quotation per worker per request (unique constraint) |
-| `bookings` | One booking per request and per quotation (unique constraints) |
-| `reviews` | One review per completed booking |
-| `notifications` | Per-user notifications |
+| ![Customer login](docs/screenshots/02-customer-login.png) | ![Customer registration](docs/screenshots/03-customer-registration.png) |
 
-Key rules enforced in the database as well as the service layer:
-unique `users.email`, unique `worker_profiles.user_id`, unique
-`(request_id, worker_id)` on quotations and recipients, unique `bookings.request_id` and
-`bookings.quotation_id`, unique `reviews.booking_id`, foreign keys and indexes on status/city.
+![Customer dashboard](docs/screenshots/04-customer-dashboard.png)
 
-### Existing local data
+![New service request](docs/screenshots/05-service-request.png)
 
-This workspace previously contained an older ServiceHub schema. Its transactional tables were
-preserved as `legacy_categories`, `legacy_service_offers`, `legacy_service_requests`,
-`legacy_quotations` and `legacy_bookings`. Existing accounts and worker profiles were migrated
-into the new schema, and a full SQL backup was written to `.tools/servicehub_db_backup.sql`
-(git-ignored). Do not commit that backup — it contains password hashes.
+![Quotation comparison](docs/screenshots/07-quotation-comparison.png)
+
+![Customer bookings](docs/screenshots/08-customer-bookings.png)
+
+### Worker
+
+![Worker dashboard](docs/screenshots/09-worker-dashboard.png)
+
+![Worker request inbox](docs/screenshots/10-worker-request-inbox.png)
+
+![Submit a quotation](docs/screenshots/11-worker-quotation.png)
+
+![Worker jobs](docs/screenshots/12-worker-bookings.png)
+
+![Worker earnings](docs/screenshots/13-worker-earnings.png)
+
+### Admin
+
+![Admin dashboard](docs/screenshots/14-admin-dashboard.png)
+
+![Worker approval](docs/screenshots/15-admin-worker-approval.png)
+
+### Reviews
+
+![Reviews and ratings](docs/screenshots/16-reviews-and-ratings.png)
 
 ---
 
-## 5. Environment variables and secrets
-
-`backend/src/main/resources/application.properties` reads environment variables and defaults to
-the **local** Spring profile. Local secrets live in
-`backend/src/main/resources/application-local.properties`, which is **git-ignored**.
-A committed template is available at `application-local.properties.example`.
-
-| Variable | Purpose |
-|---|---|
-| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | MySQL connection |
-| `JWT_SECRET` | Signing key, at least 32 characters (64+ recommended) |
-| `JWT_EXPIRATION_MS` | Token lifetime, default 24 hours |
-| `CORS_ALLOWED_ORIGINS` | Comma-separated frontend origins |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Initial admin, created once when configured |
-| `UPLOAD_DIR` | Local image upload directory |
-| `SERVER_PORT` | Backend port, default 8080 |
-| `VITE_API_BASE_URL` | Frontend API base URL (default `http://localhost:8080/api`) |
-
-Never commit `application-local.properties`, `.env`, JWT secrets, tokens or database passwords.
-
----
-
-## 6. Running the project
+## Getting Started
 
 ### Prerequisites
-- MySQL 8 running on `127.0.0.1:3306`, database `servicehub_db` created.
-- JDK 21+.
-- Maven 3.9+ (`mvn`) — on this machine a portable Maven lives in `.tools/apache-maven-3.9.9`
-  (git-ignored) and can be used as `../.tools/apache-maven-3.9.9/bin/mvn`.
-- Node.js 18+ and npm.
 
-### Create the database (one time)
+- **JDK 25** — `java -version` must report 25. Set `JAVA_HOME` to the JDK 25 installation.
+- **Maven 3.9+** — `mvn -version`.
+- **Node.js 18+ and npm** — `node -v`, `npm -v`.
+- **MySQL 8.0** — a local server reachable on `127.0.0.1:3306`.
+
+### 1. Create the database
+
+```cmd
+mysql -u root -p
+```
 
 ```sql
-CREATE DATABASE IF NOT EXISTS servicehub_db
+CREATE DATABASE servicehub_db
   CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 ```
 
-Hibernate creates/updates all tables on startup. `database/schema.sql` contains the current
-schema for MySQL Workbench reference.
+`database/schema.sql` can also create the tables for an empty database if you prefer a fixed
+schema over Hibernate's startup update.
 
-### Isolated development database (recommended on a shared machine)
+### 2. Set environment variables (Windows CMD)
 
-Instead of using the machine-wide `MySQL80` instance, ServiceHub can run against its own
-MySQL instance on `127.0.0.1:3307` with a separate data directory (`.localdb/`, git-ignored).
-It never touches the 3306 service or any other project's database.
+Use a dedicated database user rather than `root`, and generate a random JWT secret:
 
 ```cmd
-scripts\local-db\start-local-mysql.cmd    :: start 127.0.0.1:3307
-scripts\local-db\stop-local-mysql.cmd     :: graceful shutdown
+set DB_URL=jdbc:mysql://127.0.0.1:3306/servicehub_db
+set DB_USERNAME=servicehub_app
+set DB_PASSWORD=your-database-password
+set JWT_SECRET=replace-with-at-least-32-random-characters
+set ADMIN_EMAIL=admin@example.com
+set ADMIN_PASSWORD=change-this-admin-password
 ```
 
-The instance uses database `servicehub_demo` and a dedicated least-privilege user
-(`servicehub_app`, rights on `servicehub_demo.*` only). Connection values are kept in the
-git-ignored `.localdb/servicehub.env` (`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`) and are read
-by Spring from the environment, so no password belongs in a tracked file. Full details:
-[`scripts/local-db/README.md`](scripts/local-db/README.md).
+Optional:
 
-### Configure local secrets
-
-```bash
-cd backend/src/main/resources
-cp application-local.properties.example application-local.properties
-# edit: MySQL password, a long random JWT secret, initial admin email/password
+```cmd
+set SERVER_PORT=8080
+set JWT_EXPIRATION_MS=3600000
+set CORS_ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
+set UPLOAD_DIR=uploads
+set PRIVATE_UPLOAD_DIR=uploads-private
 ```
 
-### Backend
+The backend refuses to start without `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` and `JWT_SECRET`.
+The admin account is created only when `ADMIN_EMAIL` and `ADMIN_PASSWORD` are set; there is no
+public admin registration.
 
-```bash
+### 3. Start the backend
+
+```cmd
 cd backend
-mvn clean test          # 33 automated tests
-mvn package             # executable jar
-mvn spring-boot:run     # development (local profile is the default)
-# or:
-java -jar target/servicehub-backend-1.0.0.jar
+mvn clean test
+mvn package
+java -jar target\servicehub-backend-1.0.0.jar
 ```
 
-Backend: `http://localhost:8080`
-Swagger UI: `http://localhost:8080/swagger-ui/index.html`
-OpenAPI JSON: `http://localhost:8080/v3/api-docs`
+### 4. Start the frontend
 
-The initial admin is created on first startup only if `ADMIN_EMAIL` and `ADMIN_PASSWORD`
-are configured. Public admin registration does not exist.
+Open a second terminal:
 
-### Frontend
-
-```bash
+```cmd
 cd frontend
 npm install
 npm run dev
 ```
 
-Frontend: `http://localhost:5173`
+If the API does not run on the default port, create `frontend\.env` with:
 
-Production build:
-
-```bash
-npm run build
-npm run preview
+```
+VITE_API_BASE_URL=http://localhost:8081/api
 ```
 
-If port 8080 is taken, start the backend with `SERVER_PORT=8081` and set
-`VITE_API_BASE_URL=http://localhost:8081/api` in `frontend/.env`.
+### 5. Local URLs
 
----
-
-## 7. API overview
-
-All endpoints are under `/api`. Full interactive documentation is in Swagger.
-
-| Area | Endpoints |
+| Service | URL |
 |---|---|
-| Auth | `POST /auth/register/customer`, `POST /auth/register/worker`, `POST /auth/login`, `GET /auth/me`, `PUT /auth/me`, `PUT /auth/me/password` |
-| Categories | `GET /categories` (public) |
-| Public workers | `GET /workers`, `GET /workers/search?q=`, `GET /workers/suggestions?city=&pincode=&limit=`, `GET /workers/id/{id}` |
-| Worker account | `GET/PUT /workers/profile`, `PUT /workers/availability`, `GET/POST/DELETE /workers/service-areas`, `GET /workers/dashboard` |
-| Requests | `POST /requests`, `GET /requests/my`, `GET /requests/matching`, `GET /requests/inbox`, `GET /requests/{id}`, `GET /requests/{id}/recipients`, `PUT /requests/{id}/cancel` |
-| Quotations | `POST /quotations`, `GET /quotations/my`, `GET /quotations/request/{id}`, `GET/PUT/DELETE /quotations/{id}`, `POST /quotations/{id}/accept` |
-| Bookings | `GET /bookings/my`, `GET /bookings/{id}`, `POST /bookings/{id}/confirm`, `/reject`, `/start`, `/complete`, `/cancel` |
-| Reviews | `POST /reviews`, `GET /reviews/my`, `GET /reviews/worker`, `GET /reviews/worker/{workerId}` |
-| Notifications | `GET /notifications`, `GET /notifications/unread-count`, `PUT /notifications/{id}/read`, `PUT /notifications/read-all` |
-| Files | `POST /files/upload` (multipart `file`) |
-| Admin | `GET /admin/dashboard`, `/customers`, `/workers`, `/categories`, `/requests`, `/quotations`, `/bookings`, `/reviews`; `PUT /admin/workers/{id}/approval?approved=`; `POST/PUT /admin/categories` |
+| Frontend | http://localhost:5173 |
+| Backend API | http://localhost:8080/api |
+| Swagger UI | http://localhost:8080/swagger-ui/index.html |
+| OpenAPI JSON | http://localhost:8080/v3/api-docs |
 
-Use `Authorization: Bearer <token>` for protected endpoints. `api-tests.http` contains a runnable
-request collection for VS Code's REST Client.
+### 6. Run the automated tests
 
----
-
-## 8. Worker matching rules
-
-A worker is eligible for a request when **all** are true:
-
-1. The worker's primary category equals the request category.
-2. The worker profile is approved and marked available.
-3. The user account is active.
-4. A `worker_service_areas` row matches the request city (case-insensitive) **or** the same
-   PIN code when both are present.
-
-No GPS or invented distance calculation is used. Locations are explicit city/area/PIN values.
-
-Matching is live, not frozen at posting time. Open `ALL_MATCHING` requests appear in the inbox
-of every worker who matches now, including a worker who registered, became available, or added
-that service area after the request was posted. When such a worker quotes, they are attached to
-the request as a recipient automatically. Requests distributed with `SELECTED` remain visible
-only to the chosen workers.
-
-Customer-facing suggestions use the same location rule: `GET /api/workers/suggestions` returns
-available professionals serving the customer's city/PIN across categories, and the request form
-prefills the customer's saved address.
-
-Example: a Cleaning request in Hosur reaches cleaners whose service area is Hosur. An
-electrician in Hosur and a cleaner in Chennai are excluded.
-
----
-
-## 9. Booking rules
-
-- Accepting a quotation verifies request ownership, request state and quotation state.
-- The request row is locked (`SELECT ... FOR UPDATE`) and bookings have unique constraints,
-  so two tabs/requests cannot create two bookings.
-- All competing pending quotations are closed; exactly one becomes `ACCEPTED`.
-- Booking lifecycle: `AWAITING_WORKER_CONFIRMATION → CONFIRMED → IN_PROGRESS → COMPLETED`.
-- Only the assigned worker can confirm/reject/start/complete.
-- Rejection by the worker closes the request; the customer can post a new request.
-- Cancelled/completed bookings cannot restart.
-- A review requires a `COMPLETED` booking owned by that customer, once only.
-- Worker rating is recalculated from real reviews.
-
----
-
-## 10. Testing
-
-Backend (JUnit 5 + Mockito + H2):
-
-```bash
+```cmd
 cd backend
 mvn clean test
 ```
 
-Current result: **33 tests, 0 failures, 0 errors**.
-
-- `AuthServiceTest` — registration, BCrypt hashing, duplicate email, duplicate phone, password
-  mismatch, login failure/success, worker profile + de-duplicated service areas, no admin
-  self-registration.
-- `QuotationServiceTest` — duplicate quote, non-recipient, unavailable worker, hourly estimate,
-  acceptance closes competitors and creates one booking, ownership and state checks.
-- `BookingServiceTest` — confirm/reject/start/complete/cancel, invalid transitions, wrong worker.
-- `MarketplaceFlowIntegrationTest` — full HTTP flow on H2 (registration → matching → quotations
-  → acceptance → confirmation → start → completion → review), cross-role security, duplicate
-  acceptance, admin authorization, invalid login/validation, a late-registration test
-  proving that a worker who joins after a request is posted still sees and can quote it, and a
-  SELECTED-distribution test proving that only the chosen worker is notified and can quote; a
-  suspended-worker public-profile test and clean 400/405 handling for malformed parameters and
-  non-image uploads.
-- `QuotationServiceTest` also covers selected-only and category/service-area eligibility rules.
-
-Frontend:
-
-```bash
+```cmd
 cd frontend
 npm run build
 ```
 
-Result: production build succeeds.
+With the backend running, the real-MySQL API suite can be executed from the project root:
 
-Manual verification (performed against MySQL with the real backend and Vite server):
-categories load, Swagger UI loads, admin login issues a JWT, protected admin data is returned,
-worker directory returns migrated profiles, worker registration succeeds from the browser form,
-a complete customer→worker→quotation→booking→review flow succeeds, an open request is visible
-to a worker who registered after it was posted, and the customer dashboard renders automatic
-location-matched suggestions with a prefilled request form.
+```cmd
+node scripts\regression\api-regression.mjs
+```
 
----
+### Optional: isolated local database
 
-## 11. Demo workflow
+`scripts\local-db\` starts its own MySQL instance on port **3307** with a separate data directory,
+so a shared machine's existing MySQL service is never touched:
 
-1. Start MySQL, backend and frontend.
-2. Log in as admin and keep a worker profile approved.
-3. Register a customer (e.g. Madhan) and a worker (e.g. Shivam, Cleaning, service area Hosur).
-4. As the customer, create a Cleaning request in Hosur.
-5. The worker sees the request under **Incoming requests**, opens it and submits a quotation.
-6. The customer opens the request, compares quotations and accepts one.
-7. The worker confirms the booking, then starts and completes it.
-8. The customer leaves a rating and review.
-9. Both dashboards and the admin overview reflect the real data.
+```cmd
+scripts\local-db\start-local-mysql.cmd
+scripts\local-db\run-backend.cmd
+scripts\local-db\stop-local-mysql.cmd
+```
 
----
+### Demo data
 
-## 12. Security notes
+Fictional demo accounts (one customer, six approved workers, one pending worker) and a small set of
+requests, quotations, bookings and a review can be seeded with:
 
-- Passwords hashed with BCrypt; never returned by the API.
-- JWT is signed with an HMAC key from configuration; expired/invalid tokens get `401`.
-- Role checks with `@PreAuthorize` plus service-layer ownership checks (customer, worker, admin).
-- Admin endpoints are restricted to `ADMIN`; admin registration is not public.
-- CORS restricted to configured frontend origins.
-- Uploads limited to verified JPEG/PNG/GIF/WebP signatures (5 MB, random filename); the
-  browser-supplied content type and filename are not trusted.
-- Phone numbers are unique and duplicate phone registration returns a clear `409` message.
-- Suspended or inactive workers are excluded from public profile responses.
-- Bean Validation on every request DTO.
-- Central error handling never leaks stack traces or SQL details.
+```cmd
+node scripts\demo\seed-demo-data.mjs
+```
 
 ---
 
-## 13. Known limitations
+## Automated Testing
 
-- Payments are out of scope; amounts are the accepted quotation totals only.
-- Matching is city/PIN based, not GPS distance.
-- Image uploads are stored on the local filesystem; a deployment should move them to object storage.
-- Lists are loaded in full (no server-side pagination); suitable for project scale.
-- A worker who declines a confirmed request closes that request; the customer posts a new one
-  rather than re-opening competing quotations.
-- Categories are deactivated rather than deleted, to preserve historical data.
-- Notifications use polling; no WebSockets by design.
-- The old local schema's transactional rows are preserved in `legacy_*` tables and are not shown
-  in the new dashboards.
+Verified results for this revision:
+
+- **53 backend tests** — `mvn clean test` → 53 run, 0 failures, 0 errors.
+- **103 API checks** — `scripts/regression/api-regression.mjs` against the production jar and a real
+  MySQL 8.0 instance → 103 passed, 0 failed.
+- **Frontend production build** — `npm run build` succeeds.
+
+Coverage of the suite includes registration and login, BCrypt hashing, duplicate email and phone
+handling, matching rules, late-registering workers, selected-worker distribution, quotation
+acceptance and row locking, the full booking lifecycle, review rules, worker approval and
+suspension, DTO privacy, JWT expiry and signature checks, rate limiting, upload validation and
+quotas, admin authorization, and private request-image access (anonymous `401`, unrelated customer
+`403`, owner and eligible worker `200`).
+
+These numbers describe the executed checks, not a statement of code coverage.
+
+---
+
+## Current Status
+
+ServiceHub is an academic portfolio project and a working reference implementation. Every flow
+shown in the screenshots is functional against a real MySQL database, and the API is covered by
+automated unit, integration and end-to-end regression checks.
+
+Known limitations, kept deliberately in scope for a portfolio project:
+
+- **JWT sessions** — tokens are stored in `localStorage` for one hour. There is no refresh token and
+  no server-side revocation list, so logout removes the token client-side but a copied token stays
+  valid until it expires. Production would use HttpOnly cookies with rotation and revocation.
+- **File storage** — uploaded images live on the local filesystem. Request reference photos are
+  access-controlled through the API, but object storage with signed URLs would be the deployment
+  choice.
+- **Database schema** — Hibernate `ddl-auto=update` creates and alters tables; it does not drop
+  stale columns or rewrite constraints. A production project should adopt reviewed migrations
+  (for example Flyway).
+- **Rate limiting** — fixed windows are held in memory per application instance and keyed by socket
+  address, so counters reset on restart and a reverse proxy would need a trusted-proxy rule.
+- **Scale** — lists are loaded in full rather than paginated, and notifications use polling rather
+  than WebSockets.
+- **Payments** — out of scope; accepted quotation amounts are tracked but no payment is processed.
+- **Deployment** — the project runs locally and is not deployed. There is no live demo link.
+
+---
+
+## Project Owner
+
+**Madhan Kumar**
+
+B.Tech Information Technology
+Java Full Stack Developer
+
+- GitHub: [MadhanKumar1701](https://github.com/MadhanKumar1701)
+- LinkedIn: [Madhan Kumar](https://www.linkedin.com/in/madhan-kumar17)
+
+© 2026 Madhan Kumar. This repository is shared for portfolio and learning purposes; no open-source
+licence is granted.

@@ -1,10 +1,17 @@
-# Copy this file to application-local.properties and fill in local values.
-# The real file is git-ignored and must never be committed.
-spring.datasource.password=YOUR_MYSQL_ROOT_PASSWORD
-
-# At least 64 characters of random text. Generate e.g. with: openssl rand -hex 48
-app.jwt.secret=CHANGE_ME_TO_A_LONG_RANDOM_SECRET_AT_LEAST_64_CHARACTERS_LONG_VALUE
-
-# Initial ADMIN account, created on first startup only when these are set.
-app.admin.email=admin@servicehub.com
-app.admin.password=CHANGE_ME_STRONG_ADMIN_PASSWORD
+# This project no longer reads a local properties file.
+#
+# All environment-specific values come from environment variables so that
+# credentials never live inside the repository or a resource file:
+#
+#   DB_URL=jdbc:mysql://127.0.0.1:3307/servicehub_demo
+#   DB_USERNAME=servicehub_app
+#   DB_PASSWORD=<from your password manager or .localdb/servicehub.env>
+#   JWT_SECRET=<at least 32 random bytes, unique per environment>
+#   JWT_EXPIRATION_MS=3600000
+#   ADMIN_EMAIL=<optional bootstrap admin email>
+#   ADMIN_PASSWORD=<optional bootstrap admin password>
+#   ADMIN_PHONE=<optional admin phone, avoids a generated number>
+#
+# On this machine, scripts/local-db/env.cmd loads the isolated 3307 instance.
+# Copy this file to a private note only if you need a reminder; do not add
+# real secrets to it.
