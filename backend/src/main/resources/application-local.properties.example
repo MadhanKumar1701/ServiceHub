@@ -1,0 +1,10 @@
+# Copy this file to application-local.properties and fill in local values.
+# The real file is git-ignored and must never be committed.
+spring.datasource.password=YOUR_MYSQL_ROOT_PASSWORD
+
+# At least 64 characters of random text. Generate e.g. with: openssl rand -hex 48
+app.jwt.secret=CHANGE_ME_TO_A_LONG_RANDOM_SECRET_AT_LEAST_64_CHARACTERS_LONG_VALUE
+
+# Initial ADMIN account, created on first startup only when these are set.
+app.admin.email=admin@servicehub.com
+app.admin.password=CHANGE_ME_STRONG_ADMIN_PASSWORD

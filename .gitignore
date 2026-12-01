@@ -1,0 +1,49 @@
+# Dependencies
+node_modules/
+frontend/node_modules/
+
+# Build output
+target/
+backend/target/
+dist/
+frontend/dist/
+*.class
+
+# Local secrets (DB password, JWT secret, admin bootstrap password)
+backend/src/main/resources/application-local.properties
+.env
+.env.*
+!.env.example
+
+# Uploaded files
+backend/uploads/
+
+# Local tooling installed for this machine
+.tools/
+
+# Isolated local MySQL instance (port 3307): data, config and credentials
+.localdb/
+
+# Logs and temp
+*.log
+logs/
+*.pid
+.DS_Store
+Thumbs.db
+
+# Agent / IDE tooling artefacts (not part of the project)
+.freebuff/
+.github/modernize/
+backend/.github/
+
+# Private audit / remediation reports and local notes
+*.private.md
+AUDIT*.md
+SECURITY*.md
+
+# IDE
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json

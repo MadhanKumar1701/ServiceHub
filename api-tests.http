@@ -1,0 +1,233 @@
+### ServiceHub API collection (VS Code REST Client extension)
+### Start the backend first: cd backend && mvn spring-boot:run
+
+@baseUrl = http://localhost:8080/api
+@customerEmail = madhan.demo@servicehub.test
+@workerEmail = shivam.demo@servicehub.test
+@password = Demo@12345
+
+### 1. Public categories
+GET {{baseUrl}}/categories
+
+### 1b. Location-based worker suggestions (public)
+GET {{baseUrl}}/workers/suggestions?city=Chennai&pincode=600010&limit=6
+
+### 2. Register a customer
+# @name customerSignup
+POST {{baseUrl}}/auth/register/customer
+Content-Type: application/json
+
+{
+  "firstName": "Madhan",
+  "lastName": "Kumar",
+  "email": "{{customerEmail}}",
+  "phone": "9876500001",
+  "password": "{{password}}",
+  "confirmPassword": "{{password}}",
+  "addressLine": "12, MG Road",
+  "area": "Town",
+  "town": "Hosur",
+  "city": "Hosur",
+  "state": "Tamil Nadu",
+  "pincode": "635109"
+}
+
+### 3. Register a worker (use a category id from step 1)
+# @name workerSignup
+POST {{baseUrl}}/auth/register/worker
+Content-Type: application/json
+
+{
+  "firstName": "Shivam",
+  "lastName": "Rao",
+  "email": "{{workerEmail}}",
+  "phone": "9876500002",
+  "password": "{{password}}",
+  "confirmPassword": "{{password}}",
+  "addressLine": "5, Lake Road",
+  "area": "Town",
+  "town": "Hosur",
+  "city": "Hosur",
+  "state": "Tamil Nadu",
+  "pincode": "635109",
+  "categoryId": 1,
+  "occupation": "Deep cleaning specialist",
+  "skills": "Kitchen deep cleaning, sofa shampooing",
+  "experienceYears": 3,
+  "description": "Local cleaning professional with own supplies.",
+  "hourlyRate": 250,
+  "dailyRate": 1500,
+  "workingDays": "Mon,Tue,Wed,Thu,Fri,Sat",
+  "languages": "Tamil,English",
+  "availableFrom": "08:00",
+  "availableTo": "18:00",
+  "serviceAreas": [
+    { "city": "Hosur", "area": "Town", "pincode": "635109" }
+  ]
+}
+
+### 4. Login as customer
+# @name customerLogin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{customerEmail}}",
+  "password": "{{password}}"
+}
+
+@customerToken = {{customerLogin.response.body.token}}
+
+### 5. Login as worker
+# @name workerLogin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{workerEmail}}",
+  "password": "{{password}}"
+}
+
+@workerToken = {{workerLogin.response.body.token}}
+
+### 6. Current account
+GET {{baseUrl}}/auth/me
+Authorization: Bearer {{customerToken}}
+
+### 7. Matching workers preview (category + city)
+GET {{baseUrl}}/requests/matching?categoryId=1&city=Hosur&pincode=635109
+Authorization: Bearer {{customerToken}}
+
+### 8. Create a service request
+# @name createRequest
+POST {{baseUrl}}/requests
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+
+{
+  "categoryId": 1,
+  "title": "Deep cleaning of a 2BHK",
+  "description": "Please clean the kitchen, both bathrooms and the living room thoroughly.",
+  "addressLine": "12, MG Road",
+  "area": "Town",
+  "city": "Hosur",
+  "pincode": "635109",
+  "preferredDate": "2030-01-15",
+  "preferredTime": "10:00:00",
+  "durationHours": 3,
+  "budget": 1500,
+  "urgency": "NORMAL",
+  "distributionMode": "ALL_MATCHING",
+  "selectedWorkerIds": []
+}
+
+@requestId = {{createRequest.response.body.id}}
+
+### 9. Worker inbox
+GET {{baseUrl}}/requests/inbox
+Authorization: Bearer {{workerToken}}
+
+### 10. Submit a quotation (pricing can be FIXED, HOURLY or DAILY)
+# @name createQuotation
+POST {{baseUrl}}/quotations
+Authorization: Bearer {{workerToken}}
+Content-Type: application/json
+
+{
+  "requestId": {{requestId}},
+  "amount": 1200,
+  "pricingType": "FIXED",
+  "estimatedTotal": 1200,
+  "estimatedHours": 3,
+  "availableDate": "2030-01-15",
+  "availableTime": "10:00:00",
+  "notes": "Bringing my own cleaning supplies.",
+  "validUntil": "2030-01-20"
+}
+
+@quotationId = {{createQuotation.response.body.id}}
+
+### 11. Customer compares quotations
+GET {{baseUrl}}/quotations/request/{{requestId}}
+Authorization: Bearer {{customerToken}}
+
+### 12. Accept one quotation (creates the booking)
+# @name acceptQuotation
+POST {{baseUrl}}/quotations/{{quotationId}}/accept
+Authorization: Bearer {{customerToken}}
+
+@bookingId = {{acceptQuotation.response.body.id}}
+
+### 13. Worker sees the confirmation request
+GET {{baseUrl}}/bookings/my
+Authorization: Bearer {{workerToken}}
+
+### 14. Worker confirms the job
+POST {{baseUrl}}/bookings/{{bookingId}}/confirm
+Authorization: Bearer {{workerToken}}
+
+### 15. Worker starts the service
+POST {{baseUrl}}/bookings/{{bookingId}}/start
+Authorization: Bearer {{workerToken}}
+
+### 16. Worker completes the service
+POST {{baseUrl}}/bookings/{{bookingId}}/complete
+Authorization: Bearer {{workerToken}}
+
+### 17. Customer leaves a review
+POST {{baseUrl}}/reviews
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+
+{
+  "bookingId": {{bookingId}},
+  "rating": 5,
+  "comment": "Excellent cleaning, very professional."
+}
+
+### 18. Customer notifications
+GET {{baseUrl}}/notifications
+Authorization: Bearer {{customerToken}}
+
+### 19. Mark all notifications as read
+PUT {{baseUrl}}/notifications/read-all
+Authorization: Bearer {{customerToken}}
+
+### 20. Admin dashboard (requires an ADMIN token; log in with the configured admin account)
+# @name adminLogin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@servicehub.com",
+  "password": "REPLACE_WITH_YOUR_LOCAL_ADMIN_PASSWORD"
+}
+
+@adminToken = {{adminLogin.response.body.token}}
+
+GET {{baseUrl}}/admin/dashboard
+Authorization: Bearer {{adminToken}}
+
+### 21. Negative checks
+# Duplicate email
+POST {{baseUrl}}/auth/register/customer
+Content-Type: application/json
+
+{
+  "firstName": "Madhan",
+  "lastName": "Kumar",
+  "email": "{{customerEmail}}",
+  "phone": "9876500009",
+  "password": "{{password}}",
+  "confirmPassword": "{{password}}",
+  "city": "Hosur",
+  "state": "Tamil Nadu",
+  "pincode": "635109"
+}
+
+### Unauthenticated access to a protected endpoint - expect 401
+GET {{baseUrl}}/bookings/my
+
+### Second acceptance attempt - expect 409
+POST {{baseUrl}}/quotations/{{quotationId}}/accept
+Authorization: Bearer {{customerToken}}
