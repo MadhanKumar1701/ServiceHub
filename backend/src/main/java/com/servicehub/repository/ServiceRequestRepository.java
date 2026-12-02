@@ -3,9 +3,7 @@ package com.servicehub.repository;
 import com.servicehub.entity.ServiceRequest;
 import com.servicehub.enums.DistributionMode;
 import com.servicehub.enums.RequestStatus;
-import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -24,9 +22,13 @@ public interface ServiceRequestRepository extends JpaRepository<ServiceRequest, 
 
     List<ServiceRequest> findTop5ByOrderByCreatedAtDesc();
 
-    /** Row lock used while accepting a quotation so two clients cannot create two bookings. */
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT r FROM ServiceRequest r WHERE r.id = :id")
+    /**
+     * Row lock used while accepting a quotation so two clients cannot create two bookings.
+     * Written as native SQL because Hibernate's JPQL pessimistic lock emits MySQL 8's
+     * {@code FOR UPDATE OF alias}, which TiDB parses as a table name; plain
+     * {@code FOR UPDATE} works on both MySQL 8 and TiDB.
+     */
+    @Query(value = "SELECT * FROM service_requests WHERE id = :id FOR UPDATE", nativeQuery = true)
     Optional<ServiceRequest> findByIdForUpdate(@Param("id") Long id);
 
     /** Used by the private request-image endpoint to resolve ownership from the URL. */

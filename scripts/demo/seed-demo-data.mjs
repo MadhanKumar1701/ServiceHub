@@ -2,8 +2,9 @@
 /**
  * Creates the fictional demo dataset used for the README screenshots.
  * Requires a running backend (default http://localhost:8080/api) and the
- * isolated MySQL database. Every account is fictional; the shared demo
- * password is not a secret and is only used by these synthetic accounts.
+ * isolated MySQL or TiDB database. Every account is fictional; the shared
+ * demo password is not a secret and is only used by these synthetic accounts.
+ * All seeded workers are approved so the demo has a complete catalogue.
  *
  * Usage: node scripts/demo/seed-demo-data.mjs
  * Prints the demo e-mail addresses (never tokens or passwords).
@@ -87,8 +88,7 @@ const workerSpecs = [
     hourlyRate: 550, dailyRate: 3200, languages: 'Tamil,English', city: 'Velachery', pincode: '600042' },
   { firstName: 'Vignesh', lastName: 'Kumar', category: 'Carpentry', occupation: 'Carpenter',
     skills: 'Door repair, Modular wardrobe', experienceYears: 7,
-    hourlyRate: 400, dailyRate: 2200, languages: 'Tamil', city: 'Velachery', pincode: '600042',
-    pending: true },
+    hourlyRate: 400, dailyRate: 2200, languages: 'Tamil', city: 'Velachery', pincode: '600042' },
 ];
 
 async function main() {
