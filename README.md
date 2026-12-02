@@ -8,6 +8,14 @@
 ![MySQL](https://img.shields.io/badge/MySQL-8.0-4479A1?logo=mysql&logoColor=white)
 ![JavaScript](https://img.shields.io/badge/JavaScript-ES2022-F7DF1E?logo=javascript&logoColor=black)
 
+### 🔗 Live Demo
+
+**▶ [https://servicehub-5azj.onrender.com/](https://servicehub-5azj.onrender.com/)**
+
+> **Free hosting notice:** ServiceHub runs on Render's free plan. The service sleeps after a period
+> of inactivity, so the first request afterwards can take up to a minute to wake it (a cold start).
+> If the page seems stuck, wait a moment and reload.
+
 ServiceHub is a full-stack marketplace where customers find local service professionals, describe
 a job once, and receive competing quotations from workers who actually serve their area.
 
@@ -52,6 +60,8 @@ single-page frontend, and automated tests against both H2 and a real MySQL insta
 
 ### Worker
 
+- **Administrator approval** — a newly registered professional cannot receive requests or submit
+  quotations until an administrator approves the account.
 - Professional profile with trade, skills, experience, description, hourly and daily rates,
   working days and hours, languages, photo and multiple service areas.
 - Incoming requests matched live to the worker's category and service areas, including requests
@@ -105,7 +115,8 @@ Customer submits a review
 
 Matching is explicit, not GPS-based: a worker qualifies when their primary category matches the
 request, their profile is approved and available, their account is active, and one of their service
-areas matches the request city or PIN code. A request sent to all matching workers stays visible to
+areas matches the request city or PIN code. Newly registered professionals stay outside this pool
+until an administrator approves them; until then they neither receive requests nor submit quotations. A request sent to all matching workers stays visible to
 workers who become eligible later. Accepting a quotation locks the request row and unique database
 constraints prevent a second booking for the same request.
 
@@ -361,9 +372,10 @@ quotations, bookings and a review can be seeded with:
 node scripts\demo\seed-demo-data.mjs
 ```
 
-The script talks to the API at `API_BASE` (default `http://localhost:8080/api`) and needs an
-administrator to approve the fictional workers. Against a remote deployment, pass the administrator
-credentials through environment variables instead of the ignored local file:
+The script talks to the API at `API_BASE` (default `http://localhost:8080/api`) and needs
+administrator credentials to create the fictional accounts and their approved profiles. Against a
+remote deployment, pass those credentials through environment variables instead of the ignored
+local file:
 
 ```cmd
 set API_BASE=https://your-service.onrender.com/api
@@ -392,6 +404,9 @@ backend falls back to `index.html` so a page refresh works. `/api/**`, `/uploads
 image route and Swagger are untouched by that fallback.
 
 ### Deployment (Render free + TiDB Cloud Starter)
+
+**Status: deployed and live.** ServiceHub is running on Render's free tier with a TiDB Cloud Starter
+database: [https://servicehub-5azj.onrender.com/](https://servicehub-5azj.onrender.com/).
 
 The repository ships `Dockerfile`, `.dockerignore` and `render.yaml`. The container builds the
 frontend with Node 22, packages it into the Java 25 jar, and runs the JRE as a non-root user on the
@@ -461,9 +476,12 @@ These numbers describe the executed checks, not a statement of code coverage.
 
 ## Current Status
 
-ServiceHub is an academic portfolio project and a working reference implementation. Every flow
-shown in the screenshots is functional against a real MySQL database, and the API is covered by
-automated unit, integration and end-to-end regression checks.
+ServiceHub is an academic portfolio project and a working reference implementation. It is deployed
+and live on Render (free tier) with a TiDB Cloud Starter database at
+[https://servicehub-5azj.onrender.com/](https://servicehub-5azj.onrender.com/), and manual testing of
+the live application is complete. Every flow shown in the screenshots is functional against a real
+MySQL-compatible database, and the API is covered by automated unit, integration and end-to-end
+regression checks.
 
 Known limitations, kept deliberately in scope for a portfolio project:
 
@@ -484,9 +502,9 @@ Known limitations, kept deliberately in scope for a portfolio project:
   than WebSockets.
 - **Payments** — out of scope; accepted quotation amounts are tracked but no payment is processed.
 - **Deployment** — the repository contains a single-container production setup (Dockerfile, Render
-  Blueprint, same-origin SPA serving) and the application has been verified against TiDB Cloud
-  Starter. No Render service has been created, so there is no live demo link, and the container
-  image itself remains unbuilt on this machine because no container runtime is available.
+  Blueprint, same-origin SPA serving) and the application is deployed on Render's free tier against
+  TiDB Cloud Starter. Because the free tier sleeps when idle, the first visit after inactivity can
+  take up to a minute to load.
 - **Uploads on ephemeral hosting** — free hosting uses a disposable filesystem. Uploaded images
   survive for the life of the instance and disappear on restart; the API then answers `404` for a
   missing image and the UI keeps working. Durable object storage would be the production fix.
