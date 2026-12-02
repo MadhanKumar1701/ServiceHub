@@ -5,6 +5,7 @@ import Loader from '../../components/Loader.jsx';
 import EmptyState from '../../components/EmptyState.jsx';
 import StatusBadge from '../../components/StatusBadge.jsx';
 import Modal from '../../components/Modal.jsx';
+import ProtectedImage from '../../components/ProtectedImage.jsx';
 import { formatBudget, formatDate, formatTime } from '../../utils/format.js';
 
 const TABS = [
@@ -140,7 +141,7 @@ export default function AdminRequests() {
           </dl>
           {detail.imageUrl ? (
             <div className="image-preview mt-2">
-              <img src={detail.imageUrl?.startsWith('http') ? detail.imageUrl : `http://localhost:8080${detail.imageUrl}`} alt="Request reference" />
+              <ProtectedImage path={detail.imageUrl} alt="Request reference" />
             </div>
           ) : null}
         </Modal>

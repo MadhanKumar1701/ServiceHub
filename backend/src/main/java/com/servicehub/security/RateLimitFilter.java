@@ -19,10 +19,17 @@ import java.util.Locale;
 
 /**
  * Applies small fixed-window limits to the write endpoints that are most
- * attractive to abuse. The client key is the socket peer address only:
- * {@code X-Forwarded-For} and friends are client-controlled and are never
- * trusted here. Behind a reverse proxy every request therefore shares the
- * proxy address; that is documented rather than guessed around.
+ * attractive to abuse.
+ *
+ * <p>The client key is the socket peer address by default. A reverse proxy
+ * makes every request share the proxy address, so on a hosting platform the
+ * caller's address can instead be read from the last {@code X-Forwarded-For}
+ * hop. That is only done when {@code app.rate-limit.trust-forwarded-headers} is
+ * enabled <em>and</em> the socket peer is a private or loopback address (the
+ * proxy hop). A remote client cannot make its own connection appear to come
+ * from a private address, so it cannot spoof a key; a public peer never has its
+ * forwarded header trusted. Values are accepted only when they parse as an IP
+ * literal, so a header cannot inject arbitrary key text.
  */
 @Component
 public class RateLimitFilter extends OncePerRequestFilter {
@@ -30,6 +37,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private final RateLimitService rateLimitService;
     private final ObjectMapper objectMapper;
     private final boolean enabled;
+    private final boolean trustForwardedHeaders;
     private final long windowMs;
     private final int loginLimit;
     private final int registerLimit;
@@ -41,6 +49,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
     public RateLimitFilter(RateLimitService rateLimitService,
                            ObjectMapper objectMapper,
                            @Value("${app.rate-limit.enabled:true}") boolean enabled,
+                           @Value("${app.rate-limit.trust-forwarded-headers:false}")
+                           boolean trustForwardedHeaders,
                            @Value("${app.rate-limit.window-ms:60000}") long windowMs,
                            @Value("${app.rate-limit.login:10}") int loginLimit,
                            @Value("${app.rate-limit.register:5}") int registerLimit,
@@ -51,6 +61,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
         this.rateLimitService = rateLimitService;
         this.objectMapper = objectMapper;
         this.enabled = enabled;
+        this.trustForwardedHeaders = trustForwardedHeaders;
         this.windowMs = Math.max(1000, windowMs);
         this.loginLimit = loginLimit;
         this.registerLimit = registerLimit;
@@ -66,7 +77,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
                                     @NonNull FilterChain filterChain) throws ServletException, IOException {
         Rule rule = resolveRule(request);
         if (enabled && rule != null) {
-            String client = clientAddress(request);
+            String client = clientAddress(request, trustForwardedHeaders);
             String key = client + "|" + rule.bucket();
             RateLimitService.Decision decision = rateLimitService.check(
                     key, rule.limit(), windowMs, System.currentTimeMillis());
@@ -111,12 +122,95 @@ public class RateLimitFilter extends OncePerRequestFilter {
     }
 
     /**
-     * Only the socket peer address is used. The servlet container may report an
-     * IPv6 form for IPv4 clients, so equivalent loopback forms are normalised.
+     * Returns the address used as the rate-limit key. Forwarded headers are
+     * honoured only for a private/loopback peer (the platform's proxy) and only
+     * for the right-most hop, which is the entry that proxy appended itself.
      */
-    static String clientAddress(HttpServletRequest request) {
-        String address = request.getRemoteAddr();
-        return address == null || address.isBlank() ? "unknown" : address;
+    static String clientAddress(HttpServletRequest request, boolean trustForwardedHeaders) {
+        String peer = request.getRemoteAddr();
+        if (trustForwardedHeaders && isPrivateOrLoopback(peer)) {
+            String forwarded = request.getHeader("X-Forwarded-For");
+            if (forwarded != null && !forwarded.isBlank()) {
+                String[] hops = forwarded.split(",");
+                for (int i = hops.length - 1; i >= 0; i--) {
+                    String candidate = normalizeIpLiteral(hops[i].trim());
+                    if (candidate != null) {
+                        return candidate;
+                    }
+                }
+            }
+        }
+        return peer == null || peer.isBlank() ? "unknown" : peer;
+    }
+
+    /**
+     * Accepts only a plain IPv4/IPv6 literal (optionally bracketed, with an
+     * optional port). No name resolution is ever attempted, so a header value
+     * cannot trigger DNS lookups or smuggle arbitrary text into the key.
+     */
+    private static String normalizeIpLiteral(String raw) {
+        String value = raw;
+        if (value.length() > 1 && value.startsWith("\"") && value.endsWith("\"")) {
+            value = value.substring(1, value.length() - 1);
+        }
+        if (value.startsWith("[")) {
+            int end = value.indexOf(']');
+            if (end < 0) {
+                return null;
+            }
+            value = value.substring(1, end);
+        } else {
+            int firstColon = value.indexOf(':');
+            if (firstColon >= 0 && value.indexOf(':', firstColon + 1) < 0) {
+                value = value.substring(0, firstColon);
+            }
+        }
+        if (value.isEmpty() || value.length() > 45) {
+            return null;
+        }
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            boolean allowed = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')
+                    || (c >= 'A' && c <= 'F') || c == ':' || c == '.';
+            if (!allowed) {
+                return null;
+            }
+        }
+        return value;
+    }
+
+    private static boolean isPrivateOrLoopback(String address) {
+        if (address == null || address.isBlank()) {
+            return false;
+        }
+        String value = address.toLowerCase(Locale.ROOT);
+        return value.startsWith("127.")
+                || "::1".equals(value)
+                || "0:0:0:0:0:0:0:1".equals(value)
+                || value.startsWith("10.")
+                || value.startsWith("192.168.")
+                || isPrivate172(value)
+                || value.startsWith("169.254.")
+                || value.startsWith("fc")
+                || value.startsWith("fd")
+                || value.startsWith("fe80:");
+    }
+
+    /** 172.16.0.0/12, checked numerically rather than with a regex. */
+    private static boolean isPrivate172(String value) {
+        if (!value.startsWith("172.")) {
+            return false;
+        }
+        int dot = value.indexOf('.', 4);
+        if (dot < 0) {
+            return false;
+        }
+        try {
+            int second = Integer.parseInt(value.substring(4, dot));
+            return second >= 16 && second <= 31;
+        } catch (NumberFormatException ex) {
+            return false;
+        }
     }
 
     private void writeTooManyRequests(HttpServletRequest request, HttpServletResponse response,

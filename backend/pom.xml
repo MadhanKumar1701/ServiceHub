@@ -118,6 +118,28 @@
         </dependency>
     </dependencies>
 
+    <!--
+      "-Pfrontend-bundle" packages an already-built frontend/dist as static
+      resources, so Spring Boot serves the SPA from the same origin. The
+      default build is unchanged for local development (Vite serves the UI).
+    -->
+    <profiles>
+        <profile>
+            <id>frontend-bundle</id>
+            <build>
+                <resources>
+                    <resource>
+                        <directory>${project.basedir}/src/main/resources</directory>
+                    </resource>
+                    <resource>
+                        <directory>${project.basedir}/../frontend/dist</directory>
+                        <targetPath>static</targetPath>
+                    </resource>
+                </resources>
+            </build>
+        </profile>
+    </profiles>
+
     <build>
         <plugins>
             <plugin>

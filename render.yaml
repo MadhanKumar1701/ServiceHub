@@ -1,0 +1,57 @@
+# Render Blueprint — one free Docker web service.
+#
+# Free plan only: no disk, no paid add-ons. Free web services sleep after
+# inactivity and cold-start on the next request.
+#
+# Secrets are never stored here. Variables marked `sync: false` must be filled
+# in the Render dashboard (Environment) and are not committed to the repo.
+services:
+  - type: web
+    name: servicehub-demo
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    # Deploy manually from the dashboard: no automatic deploy on push.
+    autoDeploy: false
+    envVars:
+      # TiDB Cloud Starter connection. Append ?sslMode=VERIFY_IDENTITY to the
+      # JDBC URL so the certificate chain is verified against the JVM CA store.
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      # Generated once by Render; rotating it invalidates all issued JWTs.
+      - key: JWT_SECRET
+        generateValue: true
+      # Render's edge proxy is the only caller of the container, so forwarded
+      # headers are trusted only from a private/loopback peer address.
+      - key: TRUST_FORWARDED_HEADERS
+        value: "true"
+      # 512 MB instance: small pool and thread counts keep headroom for the JVM.
+      - key: DB_POOL_MAX
+        value: "8"
+      - key: DB_POOL_MIN
+        value: "2"
+      - key: TOMCAT_MAX_THREADS
+        value: "20"
+      - key: TOMCAT_MIN_SPARE_THREADS
+        value: "5"
+      - key: TOMCAT_MAX_CONNECTIONS
+        value: "100"
+      - key: RATE_LIMIT_LOGIN
+        value: "10"
+      - key: RATE_LIMIT_REGISTER
+        value: "5"
+      - key: JAVA_OPTS
+        value: >-
+          -XX:MaxRAMPercentage=65 -XX:InitialRAMPercentage=20
+          -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=64m
+          -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError -Xss512k
+    # ADMIN_EMAIL / ADMIN_PASSWORD are intentionally absent: the public demo
+    # has no administrator account. Set them temporarily only while seeding
+    # fictional demo data, then remove both variables.

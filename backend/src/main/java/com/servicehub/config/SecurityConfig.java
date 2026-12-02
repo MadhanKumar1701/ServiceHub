@@ -71,13 +71,20 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        .requestMatchers("/api/auth/**", "/uploads/**",
+                        .requestMatchers("/api/auth/**", "/api/health", "/uploads/**",
                                 "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/categories", "/api/categories/**",
                                 "/api/workers", "/api/workers/search", "/api/workers/suggestions",
                                 "/api/workers/id/**",
                                 "/api/reviews/worker/*").permitAll()
+                        // Every other API read still needs a valid JWT; this rule
+                        // must stay above the static/SPA rule below.
+                        .requestMatchers(HttpMethod.GET, "/api/**").authenticated()
+                        // Everything outside /api is the React SPA bundle and its
+                        // client-side routes, which the browser loads unauthenticated.
+                        // Page-level access is enforced by the API, never here.
+                        .requestMatchers(HttpMethod.GET, "/**").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(handling -> handling
                         .authenticationEntryPoint(authenticationEntryPoint)

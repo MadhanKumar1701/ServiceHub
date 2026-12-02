@@ -21,7 +21,13 @@ function nextPhone() {
 }
 
 function readEnv() {
-  const raw = fs.readFileSync(new URL('../../.localdb/servicehub.env', import.meta.url), 'utf8');
+  let raw = '';
+  try {
+    raw = fs.readFileSync(new URL('../../.localdb/servicehub.env', import.meta.url), 'utf8');
+  } catch {
+    // No local environment file: this is a run against a remote deployment.
+    return {};
+  }
   const out = {};
   for (const line of raw.split(/\r?\n/)) {
     const i = line.indexOf('=');
@@ -86,7 +92,10 @@ const workerSpecs = [
 ];
 
 async function main() {
-  const env = readEnv();
+  const env = { ...readEnv(), ...process.env };
+  if (!env.ADMIN_EMAIL || !env.ADMIN_PASSWORD) {
+    throw new Error('ADMIN_EMAIL and ADMIN_PASSWORD must be set to seed demo data.');
+  }
   const categories = check(await api('GET', '/categories'), 200, 'categories');
   const byName = Object.fromEntries(categories.map((c) => [c.name, c]));
 

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import api, { apiMessage, assetUrl } from '../../services/api.js';
+import ProtectedImage from '../../components/ProtectedImage.jsx';
 import useApi from '../../hooks/useApi.js';
 import Loader from '../../components/Loader.jsx';
 import EmptyState from '../../components/EmptyState.jsx';
@@ -96,7 +97,7 @@ export default function RequestDetail() {
               <p>{request.description}</p>
               {request.imageUrl ? (
                 <div className="image-preview">
-                  <img src={assetUrl(request.imageUrl)} alt="Reference for the request" />
+                  <ProtectedImage path={request.imageUrl} alt="Reference for the request" />
                 </div>
               ) : null}
               <dl className="detail-list mt-3">

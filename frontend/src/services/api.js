@@ -1,6 +1,10 @@
 import axios from 'axios';
 
-export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api';
+// Production builds are served by Spring Boot itself, so the browser talks to
+// the same origin it loaded the page from. Local development keeps talking to
+// the Vite dev server's separate backend unless VITE_API_BASE_URL overrides it.
+const DEFAULT_API_BASE_URL = import.meta.env.PROD ? '/api' : 'http://localhost:8080/api';
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || DEFAULT_API_BASE_URL;
 export const API_ORIGIN = API_BASE_URL.replace(/\/api\/?$/, '');
 
 const api = axios.create({
